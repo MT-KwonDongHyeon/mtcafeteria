@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Campus Cafeteria Map - Smart Walking Route</title>
+    
+    <!-- Premium Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- Leaflet Map CSS (For Keyless Demo/Fallback Map) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    
+    <!-- Internal CSS Stylesheet -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Navigation & Content -->
+        <aside class="sidebar">
+            <header class="sidebar-header">
+                <div class="logo-area">
+                    <div class="logo-icon">
+                        <i data-lucide="map-pin"></i>
+                    </div>
+                    <div>
+                        <h1>식당 Finder</h1>
+                        <p class="subtitle">도보 최단경로 & 시간 안내</p>
+                    </div>
+                </div>
+                <button class="settings-btn" id="settingsBtn" title="API 설정">
+                    <i data-lucide="settings"></i>
+                </button>
+            </header>
+
+            <!-- Office / Starting Point Display -->
+            <div class="start-point-card">
+                <div class="card-badge">출발지</div>
+                <div class="start-info">
+                    <div class="start-icon"><i data-lucide="building-2"></i></div>
+                    <div class="start-text">
+                        <h4 id="startName">카카오 판교 아지트</h4>
+                        <p>회사 메인 로비 로비라운지</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cafeteria List Container -->
+            <div class="list-section">
+                <div class="list-section-header">
+                    <h3 class="section-title">주변 식당 목록</h3>
+                    <span class="count-badge" id="cafeteriaCount">0</span>
+                </div>
+                
+                <!-- Segmented Tabs for filtering -->
+                <div class="filter-tabs" id="filterTabs">
+                    <button class="tab-btn active" data-filter="all">전체</button>
+                    <button class="tab-btn" data-filter="existing">기존 가맹점</button>
+                    <button class="tab-btn" data-filter="added">추가 가맹점</button>
+                </div>
+
+                <div class="cafeteria-list" id="cafeteriaList">
+                    <!-- Dynamic rendering via Javascript -->
+                </div>
+            </div>
+            
+            <footer class="sidebar-footer">
+                <div class="map-provider-status" id="mapStatus">
+                    <span class="status-indicator active"></span>
+                    <span class="status-text">기본 지도 엔진 (Leaflet) 활성화됨</span>
+                </div>
+            </footer>
+        </aside>
+
+        <!-- Main Map Area -->
+        <main class="map-view">
+            <!-- Dynamic Map Containers -->
+            <div id="leafletMap" class="map-container active"></div>
+            <div id="kakaoMap" class="map-container"></div>
+            
+            <!-- Quick Overlay Info Card (Fades in on item hover) -->
+            <div class="floating-route-card" id="routeCard">
+                <div class="route-card-header">
+                    <h3 id="routeDestName">식당 이름</h3>
+                    <button class="close-card-btn" id="closeCardBtn"><i data-lucide="x"></i></button>
+                </div>
+                <div class="route-details">
+                    <div class="route-metric">
+                        <div class="metric-icon time"><i data-lucide="navigation"></i></div>
+                        <div>
+                            <span class="metric-value" id="routeTime">--</span>
+                            <span class="metric-label">도보 소요시간</span>
+                        </div>
+                    </div>
+                    <div class="route-divider"></div>
+                    <div class="route-metric">
+                        <div class="metric-icon distance"><i data-lucide="footprints"></i></div>
+                        <div>
+                            <span class="metric-value" id="routeDistance">--</span>
+                            <span class="metric-label">이동 거리</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="route-menu-preview">
+                    <div class="preview-title"><i data-lucide="utensils"></i> 오늘 추천 메뉴</div>
+                    <p id="routeMenu">메뉴 정보 로딩 중...</p>
+                </div>
+                <a href="#" target="_blank" class="naver-map-link-btn" id="routeNaverLink">
+                    <i data-lucide="external-link"></i> 네이버 지도에서 상세 정보 보기
+                </a>
+            </div>
+        </main>
+    </div>
+
+    <!-- API Key Settings Modal -->
+    <div class="modal-overlay" id="settingsModal">
+        <div class="modal">
+            <header class="modal-header">
+                <h2><i data-lucide="sliders-horizontal"></i> 지도 API 키 설정</h2>
+                <button class="close-modal-btn" id="closeModalBtn"><i data-lucide="x"></i></button>
+            </header>
+            <div class="modal-body">
+                <p class="settings-desc">
+                    기본 탑재된 Leaflet 지도는 별도의 설정 없이 바로 작동합니다. 더 정교한 국내 지리 정보 및 로드뷰 기능이 필요하다면 아래에 카카오 맵 JavaScript 키를 입력해 주세요.
+                </p>
+                
+                <div class="form-group">
+                    <label for="kakaoKeyInput">카카오 JavaScript App Key</label>
+                    <input type="text" id="kakaoKeyInput" placeholder="예: 2d192f... (32자리 문자열)" autocomplete="off">
+                    <span class="input-hint">카카오 개발자 콘솔(developers.kakao.com)에서 발급받은 JS 키를 입력하세요.</span>
+                </div>
+                
+                <div class="button-group">
+                    <button class="btn btn-secondary" id="resetKeyBtn">기본 지도로 초기화</button>
+                    <button class="btn btn-primary" id="saveKeyBtn">카카오 지도 적용</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cafeteria Data Script -->
+    <script src="cafeteria-data.js"></script>
+    <!-- Leaflet Map Script CDN (Must load before app.js) -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <!-- Core App Javascript -->
+    <script src="app.js"></script>
+</body>
+</html>
